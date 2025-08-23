@@ -504,6 +504,22 @@
             border-radius: 8px;
         }
 
+        .camera-switch-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+        }
+
         @media (min-width: 768px) {
             .header-content {
                 flex-direction: row;
@@ -641,6 +657,9 @@
                 <video id="cameraVideo" autoplay playsinline></video>
                 <canvas id="cameraCanvas" style="display: none;"></canvas>
                 <img id="photoPreview" style="display: none;">
+                <button class="camera-switch-btn" id="switchCameraBtn">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
             </div>
             <div class="camera-buttons" id="cameraButtons">
                 <button class="camera-btn-large btn-capture" id="captureBtn">
@@ -690,6 +709,7 @@
         let searchTerm = '';
         let currentBedForCamera = null;
         let cameraStream = null;
+        let currentFacingMode = 'environment'; // Padrão para câmera traseira
 
         // Inicializar dados vazios para todos os leitos
         function initializePatientsData() {
@@ -1083,7 +1103,7 @@
                             // Selecionar esta opção
                             option.classList.add('selected');
                             
-                            // Perguntar confirmação se o leito de destino estiver ocupado
+                            // Perguntar confirmação si o leito de destino estiver ocupado
                             if (patientsData[bed].patientName) {
                                 if (!confirm(`ATENÇÃO: O leito ${bed.toUpperCase()} já está ocupado. Transferir mesmo assim?`)) {
                                     option.classList.remove('selected');
@@ -1148,8 +1168,15 @@
             cameraButtons.style.display = 'flex';
             photoReviewButtons.style.display = 'none';
             
-            // Acessar a câmera
-            navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+            // Acessar a câmera traseira por padrão
+            const constraints = {
+                video: {
+                    facingMode: 'environment' // Usar câmera traseira
+                },
+                audio: false
+            };
+            
+            navigator.mediaDevices.getUserMedia(constraints)
                 .then(stream => {
                     cameraStream = stream;
                     video.srcObject = stream;
@@ -1177,8 +1204,37 @@
                 renderApp();
             };
             
+            // Configurar botão de alternar câmera
+            document.getElementById('switchCameraBtn').onclick = switchCamera;
+            
             // Fechar modal
             document.querySelector('#cameraModal .close-modal').onclick = closeCameraModal;
+        }
+
+        // Alternar entre câmeras
+        function switchCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+            }
+            
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            
+            const constraints = {
+                video: {
+                    facingMode: currentFacingMode
+                },
+                audio: false
+            };
+            
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(stream => {
+                    cameraStream = stream;
+                    document.getElementById('cameraVideo').srcObject = stream;
+                })
+                .catch(err => {
+                    console.error("Erro ao alternar a câmera: ", err);
+                    alert("Não foi possível alternar para a câmera " + (currentFacingMode === 'environment' ? 'traseira' : 'frontal'));
+                });
         }
 
         // Fechar modal da câmera
@@ -1191,6 +1247,9 @@
                 cameraStream.getTracks().forEach(track => track.stop());
                 cameraStream = null;
             }
+            
+            // Restaurar padrão para câmera traseira
+            currentFacingMode = 'environment';
         }
 
         // Capturar foto
