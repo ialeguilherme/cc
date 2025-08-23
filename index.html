@@ -77,10 +77,87 @@
             color: #777;
         }
 
+        .online-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-online {
+            background-color: var(--success-color);
+        }
+
+        .status-offline {
+            background-color: #e74c3c;
+        }
+
         .container {
             max-width: 1400px;
             margin: 0 auto;
             padding: 1rem;
+        }
+
+        .sync-section {
+            background-color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .sync-btn {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .sync-info {
+            font-size: 0.9rem;
+            color: #777;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            background-color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: #777;
         }
 
         .room-section {
@@ -326,6 +403,7 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 1.5rem;
+            position: relative;
         }
 
         .close-modal {
@@ -334,6 +412,9 @@
             font-size: 1.5rem;
             cursor: pointer;
             color: #777;
+            position: absolute;
+            right: 0;
+            top: 0;
         }
 
         .form-group {
@@ -352,6 +433,11 @@
             border: 1px solid var(--border-color);
             border-radius: 4px;
             font-size: 1rem;
+        }
+
+        textarea.form-control {
+            min-height: 100px;
+            resize: vertical;
         }
 
         .submit-btn {
@@ -404,31 +490,6 @@
         .no-results {
             text-align: center;
             padding: 2rem;
-            color: #777;
-        }
-
-        .stats-bar {
-            display: flex;
-            justify-content: space-between;
-            background-color: white;
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-        }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-value {
-            font-size: 1.5rem;
-            font-weight: bold;
-            color: var(--primary-color);
-        }
-
-        .stat-label {
-            font-size: 0.8rem;
             color: #777;
         }
 
@@ -534,6 +595,11 @@
             .action-buttons {
                 flex-direction: row;
             }
+            
+            .sync-section {
+                flex-direction: row;
+                justify-content: space-between;
+            }
         }
 
         @media (max-width: 768px) {
@@ -568,6 +634,11 @@
                 margin-top: 0.5rem;
                 width: 100%;
             }
+            
+            .sync-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
         }
     </style>
 </head>
@@ -582,10 +653,27 @@
                 <i class="fas fa-search search-icon"></i>
                 <input type="text" class="search-input" id="searchInput" placeholder="Pesquisar paciente...">
             </div>
+            <div class="online-status">
+                <span class="status-indicator status-online" id="onlineStatus"></span>
+                <span id="connectionStatus">Modo Local</span>
+            </div>
         </div>
     </header>
 
     <div class="container">
+        <div class="sync-section">
+            <button class="sync-btn" id="exportBtn">
+                <i class="fas fa-download"></i> Exportar Dados
+            </button>
+            <button class="sync-btn" id="importBtn">
+                <i class="fas fa-upload"></i> Importar Dados
+            </button>
+            <input type="file" id="importFile" accept=".json" style="display: none;">
+            <div class="sync-info">
+                <p>Para sincronizar entre dispositivos, exporte os dados e importe em outro dispositivo.</p>
+            </div>
+        </div>
+
         <div class="stats-bar">
             <div class="stat-item">
                 <div class="stat-value" id="totalBeds">0</div>
@@ -727,7 +815,11 @@
             // Carregar dados salvos se existirem
             const savedData = localStorage.getItem('patientsData');
             if (savedData) {
-                patientsData = {...patientsData, ...JSON.parse(savedData)};
+                try {
+                    patientsData = {...patientsData, ...JSON.parse(savedData)};
+                } catch (e) {
+                    console.error("Erro ao carregar dados salvos:", e);
+                }
             }
             
             updateStats();
@@ -1103,7 +1195,7 @@
                             // Selecionar esta opção
                             option.classList.add('selected');
                             
-                            // Perguntar confirmação si o leito de destino estiver ocupado
+                            // Perguntar confirmação se o leito de destino estiver ocupado
                             if (patientsData[bed].patientName) {
                                 if (!confirm(`ATENÇÃO: O leito ${bed.toUpperCase()} já está ocupado. Transferir mesmo assim?`)) {
                                     option.classList.remove('selected');
@@ -1296,6 +1388,39 @@
             };
         }
 
+        // Exportar dados para arquivo
+        function exportData() {
+            const dataStr = JSON.stringify(patientsData);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = 'dados-leitos.json';
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+        }
+
+        // Importar dados de arquivo
+        function importData(file) {
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    patientsData = importedData;
+                    saveData();
+                    renderApp();
+                    alert('Dados importados com sucesso!');
+                } catch (error) {
+                    alert('Erro ao importar dados. Verifique se o arquivo é válido.');
+                    console.error('Erro ao importar dados:', error);
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+
         // Inicializar a aplicação
         function initApp() {
             initializePatientsData();
@@ -1306,6 +1431,20 @@
             searchInput.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderApp();
+            });
+            
+            // Configurar botões de exportar/importar
+            document.getElementById('exportBtn').addEventListener('click', exportData);
+            document.getElementById('importBtn').addEventListener('click', () => {
+                document.getElementById('importFile').click();
+            });
+            
+            document.getElementById('importFile').addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    if (confirm('Importar dados? Isso substituirá todos os dados atuais.')) {
+                        importData(e.target.files[0]);
+                    }
+                }
             });
         }
 
